@@ -1,50 +1,111 @@
 import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import { Shell } from "./app/Shell";
+import { NAV_ITEMS, type ScreenId } from "./app/navigation";
+import { StatePanel, type ViewState } from "./ui/components/StatePanel";
+import { Badge } from "./ui/primitives/Badge";
+import { Button } from "./ui/primitives/Button";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/primitives/Card";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+export function App() {
+  const [activeScreen, setActiveScreen] = useState<ScreenId>("dashboard");
+  const [previewState, setPreviewState] = useState<ViewState>("nominal");
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  const currentNav = NAV_ITEMS.find((item) => item.id === activeScreen) ?? NAV_ITEMS[0];
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <Shell
+      activeScreen={activeScreen}
+      onSelectScreen={setActiveScreen}
+      fiscalYearLabel="Exercice 2026"
+      fiscalYearStatus="ouvert"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">{currentNav.label}</h2>
+          <p className="text-sm text-muted-foreground">{currentNav.description}</p>
+        </div>
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+        {/* Sélecteur temporaire pour vérifier les 4 états DESIGN-SYSTEM sur chaque écran */}
+        <div className="flex items-center gap-1 rounded-md border border-border bg-card p-1">
+          {(["nominal", "loading", "empty", "error"] as const).map((state) => (
+            <Button
+              key={state}
+              size="sm"
+              variant={previewState === state ? "primary" : "ghost"}
+              onClick={() => setPreviewState(state)}
+            >
+              {state}
+            </Button>
+          ))}
+        </div>
       </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
 
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
+      <StatePanel
+        state={previewState}
+        emptyTitle={`Aucune donnée dans « ${currentNav.label} »`}
+        emptyDescription="Importez un fichier Excel d'opérations pour alimenter le grand livre et activer cet écran."
+        emptyActionLabel="Aller à l'import Excel"
+        onEmptyAction={() => {
+          setActiveScreen("import");
+          setPreviewState("nominal");
         }}
+        onRetry={() => setPreviewState("nominal")}
       >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+        {activeScreen === "dashboard" ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Statut de l'exercice</CardTitle>
+              </CardHeader>
+              <CardContent className="flex items-center justify-between">
+                <span className="text-xl font-semibold">Ouvert</span>
+                <Badge variant="success">Conforme</Badge>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Équilibre grand livre</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="font-mono text-xl font-semibold tabular-nums">0 XOF</p>
+                <p className="text-xs text-muted-foreground">Écart débit / crédit</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Résultat net provisoire</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="font-mono text-xl font-semibold tabular-nums">0 XOF</p>
+                <p className="text-xs text-muted-foreground">Rubrique XI SYSCOHADA</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Anomalies détectées</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="font-mono text-xl font-semibold tabular-nums">0</p>
+                <p className="text-xs text-muted-foreground">Contrôles préalables</p>
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle>Écran initialisé</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground">
+              L'écran <strong className="text-foreground">{currentNav.label}</strong> est prêt à
+              être branché sur le moteur comptable local et SQLite.
+            </CardContent>
+          </Card>
+        )}
+      </StatePanel>
+    </Shell>
   );
 }
 
