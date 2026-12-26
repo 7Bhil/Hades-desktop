@@ -1,0 +1,195 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { closeFiscalYear, type ClosingResult } from "../engine/closing";
+import {
+  computeTrialBalance,
+  createLedger,
+  postEntry,
+  reverseEntry,
+  type FiscalYear,
+  type JournalEntryInput,
+  type Ledger,
+  type TrialBalance,
+} from "../engine/ledger";
+import { xof } from "../engine/money";
+import {
+  computeAccountNetBalances,
+  computeBalanceSheet,
+  computeIncomeStatementCascade,
+  type BalanceSheet,
+  type IncomeStatementCascade,
+} from "../engine/syscohada";
+
+export const DEFAULT_ACCOUNT_LABELS: Readonly<Record<string, string>> = {
+  "101": "Capital social",
+  "131": "Résultat net : bénéfice",
+  "244": "Matériel de bureau",
+  "284": "Amortissements du matériel",
+  "31": "Stock de marchandises",
+  "401": "Fournisseurs",
+  "411": "Clients",
+  "521": "Banques",
+  "571": "Caisse",
+  "601": "Achats de marchandises",
+  "6031": "Variation de stocks de marchandises",
+  "622": "Locations",
+  "641": "Impôts et taxes",
+  "661": "Rémunérations du personnel",
+  "681": "Dotations aux amortissements d'exploitation",
+  "701": "Ventes de marchandises",
+  "89": "Impôts sur le résultat",
+};
+
+const INITIAL_FISCAL_YEAR: FiscalYear = {
+  id: "fy-2025",
+  startDate: "2025-01-01",
+  endDate: "2025-12-31",
+  status: "ouvert",
+};
+
+function buildSampleEntries(): JournalEntryInput[] {
+  const raw: Array<[string, string, string, string, Array<[string, number, number]>]> = [
+    ["2025-01-01", "OD", "OD-001", "Constitution du capital social", [["521", 10_000_000, 0], ["101", 0, 10_000_000]]],
+    ["2025-01-05", "BAN", "BAN-001", "Achat de matériel de bureau", [["244", 1_500_000, 0], ["521", 0, 1_500_000]]],
+    ["2025-01-10", "ACH", "ACH-001", "Achat de marchandises à crédit", [["601", 3_000_000, 0], ["401", 0, 3_000_000]]],
+    ["2025-01-15", "VTE", "VTE-001", "Vente de marchandises à crédit", [["411", 5_000_000, 0], ["701", 0, 5_000_000]]],
+    ["2025-01-20", "BAN", "BAN-002", "Encaissement client", [["521", 3_000_000, 0], ["411", 0, 3_000_000]]],
+    ["2025-01-25", "BAN", "BAN-003", "Règlement fournisseur", [["401", 2_000_000, 0], ["521", 0, 2_000_000]]],
+    ["2025-01-31", "BAN", "BAN-004", "Salaires de janvier", [["661", 800_000, 0], ["521", 0, 800_000]]],
+    ["2025-02-15", "BAN", "BAN-005", "Loyer du bureau", [["622", 300_000, 0], ["521", 0, 300_000]]],
+    ["2025-02-28", "BAN", "BAN-006", "Impôts et taxes", [["641", 150_000, 0], ["521", 0, 150_000]]],
+    ["2025-06-30", "VTE", "VTE-002", "Vente de marchandises au comptant", [["521", 4_000_000, 0], ["701", 0, 4_000_000]]],
+    ["2025-06-30", "ACH", "ACH-002", "Achat de marchandises au comptant", [["601", 2_500_000, 0], ["521", 0, 2_500_000]]],
+    ["2025-12-31", "OD", "OD-002", "Dotation aux amortissements du matériel", [["681", 300_000, 0], ["284", 0, 300_000]]],
+    ["2025-12-31", "OD", "OD-003", "Stock final de marchandises (inventaire)", [["31", 1_200_000, 0], ["6031", 0, 1_200_000]]],
+    ["2025-12-31", "OD", "OD-004", "Impôt sur le résultat (30%)", [["89", 945_000, 0], ["521", 0, 945_000]]],
+  ];
+
+  return raw.map(([date, journalCode, reference, label, lines], index) => ({
+    id: `sample-${index + 1}`,
+    idempotencyKey: `sample-key-${index + 1}`,
+    date,
+    journalCode,
+    reference,
+    label,
+    lines: lines.map(([accountCode, debit, credit]) => ({
+      accountCode,
+      debit: xof(debit),
+      credit: xof(credit),
+    })),
+  }));
+}
+
+export interface AccountingContextValue {
+  ledger: Ledger;
+  accountLabels: Readonly<Record<string, string>>;
+  trialBalance: TrialBalance;
+  cascade: IncomeStatementCascade;
+  balanceSheet: BalanceSheet;
+  closingResult: ClosingResult | null;
+  lastError: string | null;
+  clearError: () => void;
+  loadSampleData: () => void;
+  resetEmpty: () => void;
+  reverseJournalEntry: (targetEntryId: string, reason: string) => void;
+  executeClosing: () => void;
+}
+
+const AccountingContext = createContext<AccountingContextValue | null>(null);
+
+export function AccountingProvider({ children }: { children: ReactNode }) {
+  const [ledger, setLedger] = useState<Ledger>(() =>
+    createLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS)),
+  );
+  const [closingResult, setClosingResult] = useState<ClosingResult | null>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
+
+  const computed = useMemo(() => {
+    const trialBalance = computeTrialBalance(ledger);
+    const netBalances = computeAccountNetBalances(ledger);
+    const cascade = computeIncomeStatementCascade(netBalances);
+    const balanceSheet = computeBalanceSheet(netBalances, cascade.XI);
+    return { trialBalance, cascade, balanceSheet };
+  }, [ledger]);
+
+  const loadSampleData = () => {
+    try {
+      let next = createLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS));
+      for (const entry of buildSampleEntries()) {
+        next = postEntry(next, entry);
+      }
+      setLedger(next);
+      setClosingResult(null);
+      setLastError(null);
+    } catch (err) {
+      setLastError(err instanceof Error ? err.message : "Erreur lors du chargement du jeu d'essai.");
+    }
+  };
+
+  const resetEmpty = () => {
+    setLedger(createLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS)));
+    setClosingResult(null);
+    setLastError(null);
+  };
+
+  const reverseJournalEntry = (targetEntryId: string, reason: string) => {
+    try {
+      const seq = ledger.entries.length + 1;
+      const next = reverseEntry(ledger, {
+        targetEntryId,
+        reversalId: `rev-${seq}`,
+        idempotencyKey: `rev-key-${targetEntryId}-${seq}`,
+        date: ledger.fiscalYear.endDate,
+        reference: `CP-${String(seq).padStart(3, "0")}`,
+        reason: reason.trim() || "Correction comptable",
+      });
+      setLedger(next);
+      setLastError(null);
+    } catch (err) {
+      setLastError(err instanceof Error ? err.message : "Impossible de contre-passer l'écriture.");
+    }
+  };
+
+  const executeClosing = () => {
+    try {
+      const result = closeFiscalYear(ledger, {
+        closingDate: ledger.fiscalYear.endDate,
+        nextYearOpeningDate: "2026-01-01",
+        idempotencyPrefix: ledger.fiscalYear.id,
+      });
+      setLedger(result.closedLedger);
+      setClosingResult(result);
+      setLastError(null);
+    } catch (err) {
+      setLastError(err instanceof Error ? err.message : "Impossible de clôturer l'exercice.");
+    }
+  };
+
+  return (
+    <AccountingContext.Provider
+      value={{
+        ledger,
+        accountLabels: DEFAULT_ACCOUNT_LABELS,
+        trialBalance: computed.trialBalance,
+        cascade: computed.cascade,
+        balanceSheet: computed.balanceSheet,
+        closingResult,
+        lastError,
+        clearError: () => setLastError(null),
+        loadSampleData,
+        resetEmpty,
+        reverseJournalEntry,
+        executeClosing,
+      }}
+    >
+      {children}
+    </AccountingContext.Provider>
+  );
+}
+
+export function useAccounting(): AccountingContextValue {
+  const ctx = useContext(AccountingContext);
+  if (!ctx) {
+    throw new Error("useAccounting doit être utilisé dans un AccountingProvider.");
+  }
+  return ctx;
+}
