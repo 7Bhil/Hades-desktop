@@ -191,6 +191,25 @@ export async function persistFiscalYearStatus(
   await db.execute("UPDATE fiscal_years SET status = $1 WHERE id = $2", [status, fiscalYearId]);
 }
 
+export interface SyncQueueRow {
+  id: number;
+  idempotency_key: string;
+  operation_type: string;
+  status: "pending" | "synced" | "conflict";
+  created_at: string;
+}
+
+export async function loadSyncQueue(): Promise<readonly SyncQueueRow[]> {
+  if (!isTauriRuntime()) return [];
+  const db = await getDb();
+  return db.select<SyncQueueRow[]>(
+    `SELECT id, idempotency_key, operation_type, status, created_at
+     FROM sync_queue
+     ORDER BY id DESC
+     LIMIT 100`,
+  );
+}
+
 export async function resetFiscalYearStorage(fiscalYearId: string): Promise<void> {
   if (!isTauriRuntime()) return;
   const db = await getDb();
