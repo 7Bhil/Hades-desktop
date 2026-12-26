@@ -5,6 +5,7 @@ import { NAV_ITEMS, type ScreenId } from "./app/navigation";
 import { BalancePage } from "./pages/BalancePage";
 import { ClosingPage } from "./pages/ClosingPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { DocumentsPage } from "./pages/DocumentsPage";
 import { ImportPage } from "./pages/ImportPage";
 import { LedgerPage } from "./pages/LedgerPage";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/primitives/Card";
@@ -27,6 +28,8 @@ function AppContent() {
         return <BalancePage />;
       case "closing":
         return <ClosingPage />;
+      case "documents":
+        return <DocumentsPage />;
       default:
         return (
           <div className="space-y-6">
