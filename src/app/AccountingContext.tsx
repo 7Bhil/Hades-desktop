@@ -98,6 +98,7 @@ export interface AccountingContextValue {
   loadSampleData: () => void;
   resetEmpty: () => void;
   reverseJournalEntry: (targetEntryId: string, reason: string) => void;
+  importEntries: (entries: readonly JournalEntryInput[]) => void;
   executeClosing: () => void;
 }
 
@@ -199,6 +200,22 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     })();
   };
 
+  const importEntries = (entries: readonly JournalEntryInput[]) => {
+    void (async () => {
+      try {
+        let next = ledger;
+        for (const entry of entries) {
+          next = postEntry(next, entry);
+          await persistEntry(ledger.fiscalYear.id, entry, "post_entry");
+        }
+        setLedger(next);
+        setLastError(null);
+      } catch (err) {
+        setLastError(err instanceof Error ? err.message : "Erreur lors de l'import des écritures.");
+      }
+    })();
+  };
+
   const executeClosing = () => {
     void (async () => {
       try {
@@ -235,6 +252,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         loadSampleData,
         resetEmpty,
         reverseJournalEntry,
+        importEntries,
         executeClosing,
       }}
     >

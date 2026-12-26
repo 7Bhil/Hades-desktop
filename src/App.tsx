@@ -5,6 +5,7 @@ import { NAV_ITEMS, type ScreenId } from "./app/navigation";
 import { BalancePage } from "./pages/BalancePage";
 import { ClosingPage } from "./pages/ClosingPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { ImportPage } from "./pages/ImportPage";
 import { LedgerPage } from "./pages/LedgerPage";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/primitives/Card";
 
@@ -18,6 +19,8 @@ function AppContent() {
     switch (activeScreen) {
       case "dashboard":
         return <DashboardPage onNavigate={setActiveScreen} />;
+      case "import":
+        return <ImportPage />;
       case "ledger":
         return <LedgerPage />;
       case "balance":
