@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { closeFiscalYear, type ClosingResult } from "../engine/closing";
 import {
   computeTrialBalance,
@@ -18,6 +18,12 @@ import {
   type BalanceSheet,
   type IncomeStatementCascade,
 } from "../engine/syscohada";
+import {
+  loadOrCreateLedger,
+  persistEntry,
+  persistFiscalYearStatus,
+  resetFiscalYearStorage,
+} from "../storage/db";
 
 export const DEFAULT_ACCOUNT_LABELS: Readonly<Record<string, string>> = {
   "101": "Capital social",
@@ -86,6 +92,7 @@ export interface AccountingContextValue {
   cascade: IncomeStatementCascade;
   balanceSheet: BalanceSheet;
   closingResult: ClosingResult | null;
+  isLoading: boolean;
   lastError: string | null;
   clearError: () => void;
   loadSampleData: () => void;
@@ -101,7 +108,30 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     createLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS)),
   );
   const [closingResult, setClosingResult] = useState<ClosingResult | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [lastError, setLastError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadOrCreateLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS))
+      .then((loaded) => {
+        if (active) {
+          setLedger(loaded);
+          setIsLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setLastError(
+            err instanceof Error ? err.message : "Erreur de chargement de la base locale SQLite.",
+          );
+          setIsLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const computed = useMemo(() => {
     const trialBalance = computeTrialBalance(ledger);
@@ -112,56 +142,82 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   }, [ledger]);
 
   const loadSampleData = () => {
-    try {
-      let next = createLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS));
-      for (const entry of buildSampleEntries()) {
-        next = postEntry(next, entry);
+    void (async () => {
+      try {
+        await resetFiscalYearStorage(INITIAL_FISCAL_YEAR.id);
+        let next = createLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS));
+        const entries = buildSampleEntries();
+        for (const entry of entries) {
+          next = postEntry(next, entry);
+          await persistEntry(INITIAL_FISCAL_YEAR.id, entry, "post_entry");
+        }
+        setLedger(next);
+        setClosingResult(null);
+        setLastError(null);
+      } catch (err) {
+        setLastError(
+          err instanceof Error ? err.message : "Erreur lors du chargement du jeu d'essai.",
+        );
       }
-      setLedger(next);
-      setClosingResult(null);
-      setLastError(null);
-    } catch (err) {
-      setLastError(err instanceof Error ? err.message : "Erreur lors du chargement du jeu d'essai.");
-    }
+    })();
   };
 
   const resetEmpty = () => {
-    setLedger(createLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS)));
-    setClosingResult(null);
-    setLastError(null);
+    void (async () => {
+      try {
+        await resetFiscalYearStorage(ledger.fiscalYear.id);
+        setLedger(createLedger(INITIAL_FISCAL_YEAR, Object.keys(DEFAULT_ACCOUNT_LABELS)));
+        setClosingResult(null);
+        setLastError(null);
+      } catch (err) {
+        setLastError(err instanceof Error ? err.message : "Erreur lors de la réinitialisation.");
+      }
+    })();
   };
 
   const reverseJournalEntry = (targetEntryId: string, reason: string) => {
-    try {
-      const seq = ledger.entries.length + 1;
-      const next = reverseEntry(ledger, {
-        targetEntryId,
-        reversalId: `rev-${seq}`,
-        idempotencyKey: `rev-key-${targetEntryId}-${seq}`,
-        date: ledger.fiscalYear.endDate,
-        reference: `CP-${String(seq).padStart(3, "0")}`,
-        reason: reason.trim() || "Correction comptable",
-      });
-      setLedger(next);
-      setLastError(null);
-    } catch (err) {
-      setLastError(err instanceof Error ? err.message : "Impossible de contre-passer l'écriture.");
-    }
+    void (async () => {
+      try {
+        const seq = ledger.entries.length + 1;
+        const next = reverseEntry(ledger, {
+          targetEntryId,
+          reversalId: `rev-${seq}`,
+          idempotencyKey: `rev-key-${targetEntryId}-${seq}`,
+          date: ledger.fiscalYear.endDate,
+          reference: `CP-${String(seq).padStart(3, "0")}`,
+          reason: reason.trim() || "Correction comptable",
+        });
+        const newEntry = next.entries[next.entries.length - 1];
+        await persistEntry(ledger.fiscalYear.id, newEntry, "reverse_entry");
+        setLedger(next);
+        setLastError(null);
+      } catch (err) {
+        setLastError(
+          err instanceof Error ? err.message : "Impossible de contre-passer l'écriture.",
+        );
+      }
+    })();
   };
 
   const executeClosing = () => {
-    try {
-      const result = closeFiscalYear(ledger, {
-        closingDate: ledger.fiscalYear.endDate,
-        nextYearOpeningDate: "2026-01-01",
-        idempotencyPrefix: ledger.fiscalYear.id,
-      });
-      setLedger(result.closedLedger);
-      setClosingResult(result);
-      setLastError(null);
-    } catch (err) {
-      setLastError(err instanceof Error ? err.message : "Impossible de clôturer l'exercice.");
-    }
+    void (async () => {
+      try {
+        const result = closeFiscalYear(ledger, {
+          closingDate: ledger.fiscalYear.endDate,
+          nextYearOpeningDate: "2026-01-01",
+          idempotencyPrefix: ledger.fiscalYear.id,
+        });
+        for (const entry of result.closingEntries) {
+          await persistEntry(ledger.fiscalYear.id, entry, "closing_entry");
+        }
+        await persistFiscalYearStatus(ledger.fiscalYear.id, "clos");
+        setLedger(result.closedLedger);
+        setClosingResult(result);
+        setLastError(null);
+      } catch (err) {
+        setLastError(err instanceof Error ? err.message : "Impossible de clôturer l'exercice.");
+      }
+    })();
   };
 
   return (
@@ -173,6 +229,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         cascade: computed.cascade,
         balanceSheet: computed.balanceSheet,
         closingResult,
+        isLoading,
         lastError,
         clearError: () => setLastError(null),
         loadSampleData,
