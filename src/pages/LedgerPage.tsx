@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { RotateCcw, Search } from "lucide-react";
 import { useAccounting } from "../app/AccountingContext";
 import { formatXof } from "../engine/money";
+import { PageHeader } from "../ui/components/PageHeader";
 import { StatePanel } from "../ui/components/StatePanel";
 import { Badge } from "../ui/primitives/Badge";
 import { Button } from "../ui/primitives/Button";
@@ -44,31 +45,28 @@ export function LedgerPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">
-            Opérations / Grand livre
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Registre comptable immuable — correction uniquement par contre-passation
-          </p>
-        </div>
-
-        <div className="relative w-full sm:w-80">
-          <Search
-            className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filtrer par pièce, compte, journal, libellé..."
-            className="h-9 w-full rounded-md border border-input bg-card pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          />
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow={`Grand livre · Exercice ${ledger.fiscalYear.startDate.slice(0, 4)}`}
+        title="Opérations et écritures"
+        description="Registre comptable immuable : correction uniquement par contre-passation."
+        actions={
+          <div className="relative w-full sm:w-80">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filtrer par pièce, compte, journal, libellé"
+              className="h-9 w-full rounded-lg border border-input bg-card pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+          </div>
+        }
+      />
 
       {lastError && (
         <Card role="alert">
@@ -93,7 +91,7 @@ export function LedgerPage() {
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full border-collapse text-xs">
               <thead>
-                <tr className="border-b border-border bg-muted/60 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border bg-muted/40 text-left text-xs font-medium text-muted-foreground">
                   <th className="px-3 py-2.5">Date</th>
                   <th className="px-3 py-2.5">Jnl</th>
                   <th className="px-3 py-2.5">Pièce</th>

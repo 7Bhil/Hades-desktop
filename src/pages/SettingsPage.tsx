@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Save } from "lucide-react";
 import { useAccounting } from "../app/AccountingContext";
+import { PageHeader } from "../ui/components/PageHeader";
 import { Badge } from "../ui/primitives/Badge";
 import { Button } from "../ui/primitives/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/primitives/Card";
@@ -48,12 +49,11 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight text-foreground">Paramètres</h2>
-        <p className="text-sm text-muted-foreground">
-          Identité entreprise, exercice courant, serveur backend et plan comptable SYSCOHADA
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Configuration locale"
+        title="Paramètres"
+        description="Identité de l'entreprise, exercice courant, serveur backend et plan comptable SYSCOHADA."
+      />
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <Card>

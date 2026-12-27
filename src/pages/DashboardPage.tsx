@@ -1,20 +1,21 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
-  Circle,
-  Database,
   FileText,
   Lock,
   RotateCcw,
+  Square,
 } from "lucide-react";
 import { useAccounting } from "../app/AccountingContext";
 import type { ScreenId } from "../app/navigation";
 import { formatXof, type Xof } from "../engine/money";
+import { PageHeader } from "../ui/components/PageHeader";
 import { StatePanel } from "../ui/components/StatePanel";
 import { Badge } from "../ui/primitives/Badge";
 import { Button } from "../ui/primitives/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/primitives/Card";
+import { Card } from "../ui/primitives/Card";
 
 interface VigilanceItem {
   id: string;
@@ -38,11 +39,10 @@ export function DashboardPage({ onNavigate }: { onNavigate: (screen: ScreenId) =
 
   const isEmpty = ledger.entries.length === 0;
   const isClosed = ledger.fiscalYear.status === "clos";
+  const year = ledger.fiscalYear.startDate.slice(0, 4);
   const activeCascade = closingResult ? closingResult.cascade : cascade;
   const activeBalance = closingResult ? closingResult.balanceSheet : balanceSheet;
-  const readyDocsCount = isClosed ? 10 : isEmpty ? 0 : 7;
 
-  // Détection de points de vigilance comptables réels
   const hasDepreciation = ledger.entries.some((e) =>
     e.lines.some((l) => l.accountCode.startsWith("681")),
   );
@@ -59,18 +59,18 @@ export function DashboardPage({ onNavigate }: { onNavigate: (screen: ScreenId) =
       severity: trialBalance.isBalanced && activeBalance.isBalanced ? "ok" : "error",
       title:
         trialBalance.isBalanced && activeBalance.isBalanced
-          ? "Balance générale et Bilan équilibrés"
+          ? "Balance et bilan équilibrés"
           : "Déséquilibre comptable détecté",
-      detail: `Total mouvements : ${formatXof(trialBalance.totalDebit)}`,
+      detail: `Total des mouvements : ${formatXof(trialBalance.totalDebit)}`,
       targetScreen: "balance",
-      actionLabel: "Voir balance",
+      actionLabel: "Voir la balance",
     },
     {
       id: "depreciation",
       severity: hasDepreciation ? "ok" : "warning",
       title: hasDepreciation
         ? "Dotations aux amortissements (681) enregistrées"
-        : "Aucune dotation aux amortissements (681) détectée",
+        : "Aucune dotation aux amortissements (681)",
       detail: hasDepreciation
         ? "Les dotations d'exploitation figurent au grand livre."
         : "Vérifiez si des immobilisations doivent être amorties avant clôture.",
@@ -81,10 +81,10 @@ export function DashboardPage({ onNavigate }: { onNavigate: (screen: ScreenId) =
       id: "inventory",
       severity: hasInventory ? "ok" : "warning",
       title: hasInventory
-        ? "Écritures d'inventaire de stock (31 / 603) présentes"
-        : "Aucun mouvement d'inventaire de stock détecté",
+        ? "Inventaire de stock (31 / 603) présent"
+        : "Aucun mouvement d'inventaire de stock",
       detail: hasInventory
-        ? "La variation de stock est intégrée à la marge commerciale (XA)."
+        ? "La variation de stock entre dans la marge commerciale (XA)."
         : "Confirmez avec le comptable si un stock final doit être constaté.",
       targetScreen: "ledger",
       actionLabel: "Vérifier",
@@ -105,235 +105,284 @@ export function DashboardPage({ onNavigate }: { onNavigate: (screen: ScreenId) =
 
   const steps: ReadonlyArray<{
     id: string;
+    index: string;
     label: string;
     done: boolean;
     screen: ScreenId;
   }> = [
-    { id: "1", label: "1. Importer opérations", done: !isEmpty, screen: "import" },
+    { id: "1", index: "01", label: "Importer", done: !isEmpty, screen: "import" },
     {
       id: "2",
-      label: "2. Contrôler équilibre",
+      index: "02",
+      label: "Contrôler",
       done: !isEmpty && trialBalance.isBalanced && activeBalance.isBalanced,
       screen: "balance",
     },
-    { id: "3", label: "3. Revoir XA..XI & Bilan", done: !isEmpty, screen: "closing" },
-    { id: "4", label: "4. Clôturer l'exercice", done: isClosed, screen: "closing" },
-    { id: "5", label: `5. Documents (${readyDocsCount}/10)`, done: isClosed, screen: "documents" },
+    { id: "3", index: "03", label: "Revoir les soldes", done: !isEmpty, screen: "closing" },
+    { id: "4", index: "04", label: "Clôturer", done: isClosed, screen: "closing" },
+    { id: "5", index: "05", label: "Éditer les états", done: isClosed, screen: "documents" },
   ];
 
   const ca = activeCascade.XB;
-  const cascadeBars: ReadonlyArray<{
+  const cascadeRows: ReadonlyArray<{
     code: string;
     label: string;
     formula: string;
     value: Xof;
+    result: boolean;
   }> = [
-    { code: "XA", label: "Marge commerciale", formula: "TA − (RA + RB)", value: activeCascade.XA },
-    { code: "XB", label: "Chiffre d'affaires", formula: "TA + TB + TC + TD", value: activeCascade.XB },
-    { code: "XC", label: "Valeur ajoutée", formula: "XA + prod. − conso. − RI", value: activeCascade.XC },
-    { code: "XD", label: "Excédent brut d'exploitation", formula: "XC − RK", value: activeCascade.XD },
-    { code: "XE", label: "Résultat d'exploitation", formula: "XD + TJ − RL", value: activeCascade.XE },
-    { code: "XF", label: "Résultat financier", formula: "Produits fin. − Charges fin.", value: activeCascade.XF },
-    { code: "XG", label: "Résultat activités ordinaires", formula: "XE + XF", value: activeCascade.XG },
-    { code: "XH", label: "Résultat HAO", formula: "Produits HAO − Charges HAO", value: activeCascade.XH },
-    { code: "XI", label: "Résultat net de l'exercice", formula: "XG + XH − RQ − RS", value: activeCascade.XI },
+    { code: "XA", label: "Marge commerciale", formula: "TA − (RA + RB)", value: activeCascade.XA, result: true },
+    { code: "XB", label: "Chiffre d'affaires", formula: "TA + TB + TC + TD", value: activeCascade.XB, result: true },
+    { code: "XC", label: "Valeur ajoutée", formula: "XA + production − consommations − RI", value: activeCascade.XC, result: true },
+    { code: "XD", label: "Excédent brut d'exploitation", formula: "XC − RK", value: activeCascade.XD, result: true },
+    { code: "XE", label: "Résultat d'exploitation", formula: "XD + TJ − RL", value: activeCascade.XE, result: true },
+    { code: "XF", label: "Résultat financier", formula: "Produits financiers − charges financières", value: activeCascade.XF, result: true },
+    { code: "XG", label: "Résultat des activités ordinaires", formula: "XE + XF", value: activeCascade.XG, result: true },
+    { code: "XH", label: "Résultat hors activités ordinaires", formula: "Produits HAO − charges HAO", value: activeCascade.XH, result: true },
   ];
 
-  const recentEntries = [...ledger.entries].slice(-5).reverse();
+  const recentEntries = [...ledger.entries].slice(-6).reverse();
 
   return (
-    <div className="space-y-6">
-      {/* En-tête poste de pilotage */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">
-            Poste de pilotage — Exercice {ledger.fiscalYear.startDate.slice(0, 4)}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Progression de la clôture SYSCOHADA, points de vigilance et synthèse financière
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {!isEmpty && (
-            <Button variant="outline" size="sm" onClick={resetEmpty}>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Réinitialiser
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={loadSampleData}>
-            <Database className="h-3.5 w-3.5" aria-hidden="true" />
-            Jeu d'essai 2026
-          </Button>
-          <Button size="sm" onClick={() => onNavigate(isClosed ? "documents" : "closing")}>
-            {isClosed ? (
-              <>
-                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                Exporter les 10 documents
-              </>
-            ) : (
-              <>
-                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                Préparer la clôture
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
-
-      {/* Parcours de clôture en 5 étapes */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
-        {steps.map((step) => (
-          <button
-            key={step.id}
-            type="button"
-            onClick={() => onNavigate(step.screen)}
-            className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2.5 text-left text-xs font-medium transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
-          >
-            {step.done ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-            ) : (
-              <Circle className="h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
-            )}
-            <span className="truncate text-foreground">{step.label}</span>
-          </button>
-        ))}
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow={`Exercice ${year} · ${ledger.entries.length} écriture${ledger.entries.length > 1 ? "s" : ""} au grand livre`}
+        title="Poste de pilotage"
+        description="Contrôles, soldes significatifs de gestion et situation patrimoniale avant clôture."
+        actions={
+          !isEmpty ? (
+            <>
+              <Button variant="ghost" size="sm" onClick={resetEmpty}>
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                Réinitialiser
+              </Button>
+              <Button variant="outline" size="sm" onClick={loadSampleData}>
+                Jeu d'essai {year}
+              </Button>
+              <Button size="sm" onClick={() => onNavigate(isClosed ? "documents" : "closing")}>
+                {isClosed ? (
+                  <>
+                    <FileText className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    Éditer les documents
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    Préparer la clôture
+                  </>
+                )}
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       <StatePanel
         state={isEmpty ? "empty" : "nominal"}
-        emptyTitle={`Exercice ${ledger.fiscalYear.startDate.slice(0, 4)} prêt à être alimenté`}
-        emptyDescription="Importez votre fichier Excel/CSV d'opérations ou chargez le jeu d'essai 2026 pour démarrer les contrôles de clôture."
-        emptyActionLabel="Charger le jeu d'essai 2026"
+        emptyTitle={`L'exercice ${year} attend ses premières écritures`}
+        emptyDescription="Importez votre fichier Excel ou CSV d'opérations, ou chargez le jeu d'essai pour parcourir les contrôles, la cascade SYSCOHADA et les documents."
+        emptyActionLabel={`Charger le jeu d'essai ${year}`}
         onEmptyAction={loadSampleData}
       >
-        <div className="space-y-6">
-          {/* Synthèse financière : Cascade SYSCOHADA + Structure Bilan */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-            <Card className="lg:col-span-3">
-              <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
-                <CardTitle className="text-foreground font-semibold">
-                  Soldes significatifs de gestion (XA à XI)
-                </CardTitle>
-                <span className="font-mono text-xs text-muted-foreground">% du CA (XB)</span>
-              </CardHeader>
-              <CardContent className="space-y-2.5 pt-4">
-                {cascadeBars.map((item) => {
-                  const ratio = ca > 0 ? Math.max(0, Math.min(100, (item.value / ca) * 100)) : 0;
-                  const pctText = ca > 0 ? `${((item.value / ca) * 100).toFixed(1)} %` : "—";
-                  const isFinal = item.code === "XI";
+        <div className="space-y-8">
+          {/* Sommaire de clôture : folios numérotés, sans cartes */}
+          <section aria-label="Progression de la clôture" className="border-y border-border">
+            <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+              {steps.map((step) => (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={() => onNavigate(step.screen)}
+                  className="group flex items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary cursor-pointer"
+                >
+                  <span className="font-mono text-[11px] text-muted-foreground">{step.index}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-foreground">
+                      {step.label}
+                    </span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      {step.done ? "Étape franchie" : "À faire"}
+                    </span>
+                  </span>
+                  {step.done ? (
+                    <Check className="h-4 w-4 shrink-0 text-success" strokeWidth={1.5} aria-hidden="true" />
+                  ) : (
+                    <Square className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </section>
 
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            {/* État comptable : cascade SYSCOHADA composée comme un grand livre */}
+            <Card className="overflow-hidden">
+              <div className="flex flex-wrap items-end justify-between gap-3 px-6 pt-6 pb-4">
+                <div>
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    Compte de résultat · SYSCOHADA révisé
+                  </p>
+                  <h3 className="mt-1 font-display text-[24px] leading-tight font-medium text-foreground">
+                    Soldes significatifs de gestion
+                  </h3>
+                </div>
+                <div className="flex items-center gap-3">
+                  {isClosed && (
+                    <span
+                      aria-label="Exercice clôturé"
+                      className="rotate-[-3deg] rounded-sm border-2 border-primary/70 px-2 py-0.5 font-display text-[13px] font-medium text-primary"
+                    >
+                      Clôturé
+                    </span>
+                  )}
+                  <span className="font-mono text-[11px] text-muted-foreground">% du CA (XB)</span>
+                </div>
+              </div>
+
+              <div className="px-6">
+                {cascadeRows.map((row, index) => {
+                  const pctText = ca > 0 ? `${((row.value / ca) * 100).toFixed(1)} %` : "—";
                   return (
-                    <div key={item.code} className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-6 shrink-0 font-mono font-semibold text-primary">
-                            {item.code}
-                          </span>
-                          <span
-                            className={
-                              isFinal
-                                ? "truncate font-semibold text-foreground"
-                                : "truncate text-foreground"
-                            }
-                          >
-                            {item.label}
-                          </span>
-                          <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
-                            ({item.formula})
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-3 font-mono tabular-nums">
-                          <span className="w-12 text-right text-muted-foreground">{pctText}</span>
-                          <span
-                            className={
-                              isFinal
-                                ? "w-28 text-right font-bold text-foreground"
-                                : "w-28 text-right font-medium"
-                            }
-                          >
-                            {formatXof(item.value)}
-                          </span>
-                        </div>
+                    <div
+                      key={row.code}
+                      className={`grid grid-cols-[32px_minmax(0,1fr)_auto] items-baseline gap-x-4 py-3 ${
+                        index === 0 ? "border-t border-border" : "border-t border-border/60"
+                      }`}
+                    >
+                      <span className="font-mono text-[11px] text-muted-foreground">{row.code}</span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-medium text-foreground">{row.label}</p>
+                        <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                          {row.formula}
+                        </p>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={isFinal ? "h-full bg-primary" : "h-full bg-primary/65"}
-                          style={{ width: `${ratio}%` }}
-                        />
+                      <div className="flex items-baseline justify-end gap-4 font-mono tabular-nums">
+                        <span className="hidden w-14 text-right text-[11px] text-muted-foreground sm:inline">
+                          {pctText}
+                        </span>
+                        <span className="text-[13px] font-medium text-foreground">
+                          {formatXof(row.value)}
+                        </span>
                       </div>
                     </div>
                   );
                 })}
-              </CardContent>
+
+                <div className="mt-2 flex flex-wrap items-end justify-between gap-4 border-t-2 border-foreground/75 py-5">
+                  <div className="flex items-baseline gap-4">
+                    <span className="font-mono text-[11px] text-primary">XI</span>
+                    <div>
+                      <p className="font-display text-[20px] leading-none font-medium text-foreground">
+                        Résultat net de l'exercice
+                      </p>
+                      <p className="mt-1.5 font-mono text-[11px] text-muted-foreground">
+                        XG + XH − RQ − RS
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-baseline gap-4 font-mono tabular-nums">
+                    <span className="hidden w-14 text-right text-[11px] text-muted-foreground sm:inline">
+                      {ca > 0 ? `${((activeCascade.XI / ca) * 100).toFixed(1)} %` : "—"}
+                    </span>
+                    <span className="text-[26px] leading-none font-medium text-primary">
+                      {formatXof(activeCascade.XI)}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </Card>
 
-            <Card className="lg:col-span-2">
-              <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
-                <CardTitle className="text-foreground font-semibold">Structure du Bilan</CardTitle>
+            {/* Situation patrimoniale */}
+            <Card className="flex flex-col">
+              <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-4">
+                <div>
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    Bilan au {ledger.fiscalYear.endDate.split("-").reverse().join("/")}
+                  </p>
+                  <h3 className="mt-1 font-display text-[24px] leading-tight font-medium text-foreground">
+                    Situation patrimoniale
+                  </h3>
+                </div>
                 <Badge variant={activeBalance.isBalanced ? "success" : "destructive"}>
                   {activeBalance.isBalanced ? "Équilibré" : "Écart"}
                 </Badge>
-              </CardHeader>
-              <CardContent className="divide-y divide-border/60 pt-2 text-xs">
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-muted-foreground">Actif immobilisé net</span>
-                  <span className="font-mono font-medium tabular-nums">
-                    {formatXof(activeBalance.fixedAssetsNet)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-muted-foreground">Actif circulant (stocks + créances)</span>
-                  <span className="font-mono font-medium tabular-nums">
-                    {formatXof(activeBalance.currentAssetsTotal)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-muted-foreground">Trésorerie actif</span>
-                  <span className="font-mono font-medium tabular-nums">
-                    {formatXof(activeBalance.cashAssets)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-2 font-semibold text-foreground">
-                  <span>TOTAL ACTIF / PASSIF</span>
-                  <span className="font-mono tabular-nums">
+              </div>
+
+              <div className="flex-1 px-6 pb-6">
+                <p className="border-t border-border pt-4 font-mono text-[11px] text-muted-foreground">
+                  Actif
+                </p>
+                <dl className="mt-2 space-y-0">
+                  {[
+                    ["Actif immobilisé net", activeBalance.fixedAssetsNet],
+                    ["Stocks et créances", activeBalance.currentAssetsTotal],
+                    ["Trésorerie active", activeBalance.cashAssets],
+                  ].map(([label, amount]) => (
+                    <div
+                      key={String(label)}
+                      className="flex items-baseline justify-between gap-4 border-b border-border/50 py-2.5"
+                    >
+                      <dt className="text-[13px] text-secondary-foreground">{label}</dt>
+                      <dd className="whitespace-nowrap font-mono text-[13px] tabular-nums text-foreground">
+                        {formatXof(amount as Xof)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="flex items-baseline justify-between gap-4 border-b-2 border-foreground/70 py-3">
+                  <span className="text-[13px] font-medium text-foreground">Total actif</span>
+                  <span className="whitespace-nowrap font-mono text-[14px] font-medium tabular-nums text-foreground">
                     {formatXof(activeBalance.totalAssets)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-muted-foreground">Capitaux propres (résultat inclus)</span>
-                  <span className="font-mono font-medium tabular-nums">
-                    {formatXof(activeBalance.equity)}
+
+                <p className="pt-5 font-mono text-[11px] text-muted-foreground">Passif</p>
+                <dl className="mt-2 space-y-0">
+                  {[
+                    ["Capitaux propres", activeBalance.equity],
+                    ["Dettes et passif circulant", activeBalance.currentLiabilities],
+                  ].map(([label, amount]) => (
+                    <div
+                      key={String(label)}
+                      className="flex items-baseline justify-between gap-4 border-b border-border/50 py-2.5"
+                    >
+                      <dt className="text-[13px] text-secondary-foreground">{label}</dt>
+                      <dd className="whitespace-nowrap font-mono text-[13px] tabular-nums text-foreground">
+                        {formatXof(amount as Xof)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="flex items-baseline justify-between gap-4 border-b-2 border-foreground/70 py-3">
+                  <span className="text-[13px] font-medium text-foreground">Total passif</span>
+                  <span className="whitespace-nowrap font-mono text-[14px] font-medium tabular-nums text-foreground">
+                    {formatXof(activeBalance.totalAssets)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-muted-foreground">Dettes & passif circulant</span>
-                  <span className="font-mono font-medium tabular-nums">
-                    {formatXof(activeBalance.currentLiabilities)}
-                  </span>
-                </div>
-              </CardContent>
+              </div>
             </Card>
           </div>
 
-          {/* Centre de vigilance + Activité récente */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            {/* Contrôles */}
             <Card>
-              <CardHeader className="border-b border-border pb-3">
-                <CardTitle className="text-foreground font-semibold">
-                  Contrôles et points de vigilance
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="divide-y divide-border/60 p-0">
+              <div className="flex items-baseline justify-between gap-3 px-6 pt-6 pb-4">
+                <h3 className="text-[15px] font-medium text-foreground">Contrôles de clôture</h3>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {vigilanceItems.length} point{vigilanceItems.length > 1 ? "s" : ""}
+                </span>
+              </div>
+              <div className="divide-y divide-border/60 border-t border-border">
                 {vigilanceItems.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                    className="flex items-start justify-between gap-4 px-6 py-3.5"
                   >
-                    <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="flex min-w-0 items-start gap-3">
                       {item.severity === "ok" ? (
                         <CheckCircle2
                           className="mt-0.5 h-4 w-4 shrink-0 text-success"
+                          strokeWidth={1.5}
                           aria-hidden="true"
                         />
                       ) : (
@@ -343,56 +392,62 @@ export function DashboardPage({ onNavigate }: { onNavigate: (screen: ScreenId) =
                               ? "mt-0.5 h-4 w-4 shrink-0 text-destructive"
                               : "mt-0.5 h-4 w-4 shrink-0 text-warning"
                           }
+                          strokeWidth={1.5}
                           aria-hidden="true"
                         />
                       )}
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-foreground">
-                          {item.title}
+                        <p className="text-[13px] font-medium text-foreground">{item.title}</p>
+                        <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">
+                          {item.detail}
                         </p>
-                        <p className="truncate text-xs text-muted-foreground">{item.detail}</p>
                       </div>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                    <button
+                      type="button"
                       onClick={() => onNavigate(item.targetScreen)}
+                      className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-primary transition-colors duration-150 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
                     >
                       {item.actionLabel}
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    </button>
                   </div>
                 ))}
-              </CardContent>
+              </div>
             </Card>
 
+            {/* Dernières opérations */}
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
-                <CardTitle className="text-foreground font-semibold">
-                  Dernières opérations ({ledger.entries.length})
-                </CardTitle>
-                <Button variant="ghost" size="sm" onClick={() => onNavigate("ledger")}>
+              <div className="flex items-baseline justify-between gap-3 px-6 pt-6 pb-4">
+                <h3 className="text-[15px] font-medium text-foreground">Dernières opérations</h3>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("ledger")}
+                  className="flex items-center gap-1 text-[12px] font-medium text-primary transition-colors duration-150 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                >
                   Tout voir
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              </CardHeader>
-              <CardContent className="divide-y divide-border/60 p-0">
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="divide-y divide-border/60 border-t border-border">
                 {recentEntries.map((entry) => (
                   <div
                     key={entry.id}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
+                    className="grid grid-cols-[84px_36px_minmax(0,1fr)_auto] items-baseline gap-3 px-6 py-2.5"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono text-muted-foreground">{entry.date}</span>
-                      <Badge variant="neutral">{entry.journalCode}</Badge>
-                      <span className="truncate font-medium text-foreground">{entry.label}</span>
-                    </div>
-                    <span className="shrink-0 font-mono font-medium text-muted-foreground">
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {entry.date.split("-").reverse().join("/")}
+                    </span>
+                    <span className="font-mono text-[11px] text-secondary-foreground">
+                      {entry.journalCode}
+                    </span>
+                    <span className="truncate text-[13px] text-foreground">{entry.label}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
                       {entry.reference}
                     </span>
                   </div>
                 ))}
-              </CardContent>
+              </div>
             </Card>
           </div>
         </div>

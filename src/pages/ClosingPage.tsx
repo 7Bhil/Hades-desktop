@@ -3,6 +3,7 @@ import { CheckCircle2, Lock } from "lucide-react";
 import { useAccounting } from "../app/AccountingContext";
 import { formatXof } from "../engine/money";
 import type { SigCode } from "../engine/syscohada";
+import { PageHeader } from "../ui/components/PageHeader";
 import { StatePanel } from "../ui/components/StatePanel";
 import { Badge } from "../ui/primitives/Badge";
 import { Button } from "../ui/primitives/Button";
@@ -37,22 +38,20 @@ export function ClosingPage() {
   const isClosed = ledger.fiscalYear.status === "clos";
   const displayedCascade = closingResult ? closingResult.cascade : cascade;
 
+  const year = ledger.fiscalYear.startDate.slice(0, 4);
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">
-            Clôture de l'exercice {ledger.fiscalYear.startDate.slice(0, 4)}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Cascade SYSCOHADA (XA..XI), solde vers le compte 131, à-nouveaux et verrouillage
-          </p>
-        </div>
-
-        <Badge variant={isClosed ? "neutral" : "success"}>
-          {isClosed ? "Exercice clos et verrouillé" : "Exercice ouvert"}
-        </Badge>
-      </div>
+      <PageHeader
+        eyebrow={`Exercice ${year} · clôture définitive`}
+        title="Clôture de l'exercice"
+        description="Cascade SYSCOHADA (XA à XI), solde des comptes de gestion vers le 131, à-nouveaux et verrouillage."
+        actions={
+          <Badge variant={isClosed ? "neutral" : "success"}>
+            {isClosed ? "Exercice clos et verrouillé" : "Exercice ouvert"}
+          </Badge>
+        }
+      />
 
       {lastError && (
         <Card role="alert">

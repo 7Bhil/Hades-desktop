@@ -10,6 +10,7 @@ import {
   type ImportField,
   type RawRow,
 } from "../engine/import/excelImport";
+import { PageHeader } from "../ui/components/PageHeader";
 import { Badge } from "../ui/primitives/Badge";
 import { Button } from "../ui/primitives/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/primitives/Card";
@@ -87,12 +88,11 @@ export function ImportPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight text-foreground">Import Excel / CSV</h2>
-        <p className="text-sm text-muted-foreground">
-          Correspondance de colonnes paramétrable, contrôle ligne par ligne et rapport de rejets
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Chargement des opérations"
+        title="Import Excel / CSV"
+        description="Correspondance de colonnes paramétrable, contrôle ligne par ligne et rapport de rejets."
+      />
 
       {isClosed && (
         <Card role="alert">

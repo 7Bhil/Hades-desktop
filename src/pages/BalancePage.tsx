@@ -1,5 +1,6 @@
 import { useAccounting } from "../app/AccountingContext";
 import { formatXof } from "../engine/money";
+import { PageHeader } from "../ui/components/PageHeader";
 import { StatePanel } from "../ui/components/StatePanel";
 import { Badge } from "../ui/primitives/Badge";
 import { Card, CardContent } from "../ui/primitives/Card";
@@ -9,17 +10,16 @@ export function BalancePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Balance générale</h2>
-          <p className="text-sm text-muted-foreground">
-            Sommes et soldes par compte avec contrôle d'équilibre
-          </p>
-        </div>
-        <Badge variant={trialBalance.isBalanced ? "success" : "destructive"}>
-          {trialBalance.isBalanced ? "Balance équilibrée" : "Balance déséquilibrée"}
-        </Badge>
-      </div>
+      <PageHeader
+        eyebrow="États comptables · SYSCOHADA révisé"
+        title="Balance générale"
+        description="Sommes et soldes par compte, avec contrôle d'équilibre."
+        actions={
+          <Badge variant={trialBalance.isBalanced ? "success" : "destructive"}>
+            {trialBalance.isBalanced ? "Balance équilibrée" : "Balance déséquilibrée"}
+          </Badge>
+        }
+      />
 
       <StatePanel
         state={trialBalance.rows.length === 0 ? "empty" : "nominal"}
@@ -64,8 +64,8 @@ export function BalancePage() {
                 ))}
               </tbody>
               <tfoot>
-                <tr className="bg-muted/50 font-semibold">
-                  <td colSpan={2} className="px-4 py-3 text-xs uppercase tracking-wide">
+                <tr className="bg-transparent font-medium">
+                  <td colSpan={2} className="px-4 py-3 text-xs text-muted-foreground">
                     Totaux
                   </td>
                   <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">

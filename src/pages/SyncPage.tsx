@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CloudOff, RefreshCw } from "lucide-react";
 import { isTauriRuntime, loadSyncQueue, type SyncQueueRow } from "../storage/db";
+import { PageHeader } from "../ui/components/PageHeader";
 import { StatePanel, type ViewState } from "../ui/components/StatePanel";
 import { Badge } from "../ui/primitives/Badge";
 import { Button } from "../ui/primitives/Button";
@@ -36,24 +37,22 @@ export function SyncPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Synchronisation</h2>
-          <p className="text-sm text-muted-foreground">
-            Mode offline-first : file locale idempotente en attente du serveur Laravel
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={refresh}>
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            Actualiser
-          </Button>
-          <Button size="sm" disabled>
-            Synchroniser (serveur non configuré)
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Stockage local et serveur"
+        title="Synchronisation"
+        description="Mode offline-first : file locale idempotente en attente du serveur Laravel."
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={refresh}>
+              <RefreshCw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              Actualiser
+            </Button>
+            <Button size="sm" disabled>
+              Synchroniser (serveur non configuré)
+            </Button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card>

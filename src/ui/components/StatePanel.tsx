@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { AlertCircle, Inbox, RefreshCw } from "lucide-react";
+import { AlertCircle, BookOpen, RefreshCw } from "lucide-react";
 import { Button } from "../primitives/Button";
-import { Card, CardContent } from "../primitives/Card";
+import { Card } from "../primitives/Card";
 import { Skeleton } from "../primitives/Skeleton";
 
 export type ViewState = "loading" | "nominal" | "empty" | "error";
@@ -30,15 +30,15 @@ export function StatePanel({
   if (state === "loading") {
     return (
       <Card aria-busy="true" aria-label="Chargement en cours">
-        <CardContent className="space-y-3 p-6">
-          <Skeleton className="h-5 w-1/3" />
+        <div className="space-y-4 px-6 py-6">
+          <Skeleton className="h-6 w-1/4" />
           <Skeleton className="h-4 w-2/3" />
           <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3">
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
           </div>
-        </CardContent>
+        </div>
       </Card>
     );
   }
@@ -46,11 +46,11 @@ export function StatePanel({
   if (state === "error") {
     return (
       <Card role="alert">
-        <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col items-start gap-4 px-6 py-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-foreground">Une erreur est survenue</p>
+              <p className="text-sm font-medium text-foreground">Une erreur est survenue</p>
               <p className="text-sm text-muted-foreground">{errorMessage}</p>
             </div>
           </div>
@@ -60,28 +60,37 @@ export function StatePanel({
               Réessayer
             </Button>
           )}
-        </CardContent>
+        </div>
       </Card>
     );
   }
 
   if (state === "empty") {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <Inbox className="h-5 w-5" aria-hidden="true" />
+      <Card className="rule-double overflow-hidden border-t-0">
+        <div className="flex flex-col gap-6 px-8 py-10 sm:flex-row sm:items-start sm:justify-between">
+          <div className="max-w-xl">
+            <div className="mb-4 flex items-center gap-2 text-muted-foreground">
+              <BookOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              <span className="font-mono text-[11px]">Grand livre non ouvert</span>
+            </div>
+            <p className="font-display text-[26px] leading-tight font-medium text-foreground">
+              {emptyTitle}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{emptyDescription}</p>
+            {emptyActionLabel && onEmptyAction && (
+              <Button onClick={onEmptyAction} className="mt-5">
+                {emptyActionLabel}
+              </Button>
+            )}
           </div>
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">{emptyTitle}</p>
-            <p className="max-w-md text-sm text-muted-foreground">{emptyDescription}</p>
+          <div
+            aria-hidden="true"
+            className="hidden h-20 w-20 shrink-0 rotate-[-3deg] items-center justify-center rounded-lg border-2 border-primary/35 text-primary/55 sm:flex"
+          >
+            <span className="font-display text-[30px] leading-none font-medium">H</span>
           </div>
-          {emptyActionLabel && onEmptyAction && (
-            <Button size="sm" onClick={onEmptyAction} className="mt-2">
-              {emptyActionLabel}
-            </Button>
-          )}
-        </CardContent>
+        </div>
       </Card>
     );
   }

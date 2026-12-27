@@ -8,22 +8,29 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral: "bg-muted text-muted-foreground border-border",
-  primary: "bg-primary/10 text-primary border-primary/20",
-  success: "bg-success/10 text-success border-success/20",
-  warning: "bg-warning/15 text-foreground border-warning/30",
-  destructive: "bg-destructive/10 text-destructive border-destructive/20",
+  neutral: "border-border bg-transparent text-muted-foreground",
+  primary: "border-primary/25 bg-primary/10 text-primary",
+  success: "border-success/25 bg-transparent text-success",
+  warning: "border-warning/30 bg-transparent text-warning",
+  destructive: "border-destructive/25 bg-destructive/10 text-destructive",
 };
 
-export function Badge({ className, variant = "neutral", ...props }: BadgeProps) {
+const dottedVariants: ReadonlyArray<BadgeVariant> = ["success", "warning", "destructive"];
+
+export function Badge({ className, variant = "neutral", children, ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap",
         variantClasses[variant],
         className,
       )}
       {...props}
-    />
+    >
+      {dottedVariants.includes(variant) && (
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+      )}
+      {children}
+    </span>
   );
 }

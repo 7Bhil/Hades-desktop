@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Eye, Printer } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { useAccounting } from "../app/AccountingContext";
 import {
   documentToCsv,
@@ -7,6 +7,7 @@ import {
   type DocumentId,
   type GeneratedDocument,
 } from "../engine/documents/generators";
+import { PageHeader } from "../ui/components/PageHeader";
 import { StatePanel } from "../ui/components/StatePanel";
 import { Badge } from "../ui/primitives/Badge";
 import { Button } from "../ui/primitives/Button";
@@ -45,21 +46,17 @@ export function DocumentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Documents comptables (10)
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Prévisualisation, export Excel (CSV UTF-8) et impression PDF
-          </p>
-        </div>
-
-        <Button variant="outline" size="sm" onClick={() => window.print()}>
-          <Printer className="h-4 w-4" aria-hidden="true" />
-          Imprimer / PDF
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="10 états · SYSCOHADA révisé"
+        title="Documents comptables"
+        description="Prévisualisation, export Excel (CSV UTF-8) et impression PDF."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            Imprimer / PDF
+          </Button>
+        }
+      />
 
       <StatePanel
         state={ledger.entries.length === 0 ? "empty" : "nominal"}
@@ -68,9 +65,9 @@ export function DocumentsPage() {
         emptyActionLabel="Charger le jeu d'essai"
         onEmptyAction={loadSampleData}
       >
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
           {/* Liste des 10 documents */}
-          <Card className="lg:col-span-1">
+          <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Liste des documents</CardTitle>
             </CardHeader>
@@ -89,10 +86,11 @@ export function DocumentsPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedId(doc.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2 text-left font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="flex min-w-0 flex-1 items-center text-left text-[13px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
-                      <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{doc.title}</span>
+                      <span className="truncate" title={doc.title}>
+                        {doc.title}
+                      </span>
                     </button>
 
                     <div className="flex shrink-0 items-center gap-1.5">
@@ -116,7 +114,7 @@ export function DocumentsPage() {
           </Card>
 
           {/* Aperçu du document sélectionné */}
-          <Card className="lg:col-span-2">
+          <Card className="lg:col-span-3">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{selectedDoc.title}</CardTitle>
               {(!selectedDoc.requiresClosing || closingResult) && (
@@ -135,9 +133,9 @@ export function DocumentsPage() {
               ) : (
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-border bg-muted/50 text-left text-xs text-muted-foreground">
+                    <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
                       {selectedDoc.headers.map((header) => (
-                        <th key={header} className="px-3 py-2 font-medium">
+                        <th key={header} className="whitespace-nowrap px-3 py-2 font-medium">
                           {header}
                         </th>
                       ))}
@@ -147,7 +145,10 @@ export function DocumentsPage() {
                     {selectedDoc.rows.map((row, idx) => (
                       <tr key={idx} className="border-b border-border/50">
                         {row.map((cell, cIdx) => (
-                          <td key={cIdx} className="px-3 py-2 font-mono text-xs tabular-nums">
+                          <td
+                            key={cIdx}
+                            className="whitespace-nowrap px-3 py-2 font-mono text-xs tabular-nums"
+                          >
                             {cell}
                           </td>
                         ))}
