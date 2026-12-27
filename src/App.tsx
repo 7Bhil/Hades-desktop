@@ -1,50 +1,58 @@
 import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import { AccountingProvider, useAccounting } from "./app/AccountingContext";
+import { Shell } from "./app/Shell";
+import type { ScreenId } from "./app/navigation";
+import { BalancePage } from "./pages/BalancePage";
+import { ClosingPage } from "./pages/ClosingPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { DocumentsPage } from "./pages/DocumentsPage";
+import { ImportPage } from "./pages/ImportPage";
+import { LedgerPage } from "./pages/LedgerPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { SyncPage } from "./pages/SyncPage";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+function AppContent() {
+  const [activeScreen, setActiveScreen] = useState<ScreenId>("dashboard");
+  const { ledger } = useAccounting();
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  const renderScreen = () => {
+    switch (activeScreen) {
+      case "dashboard":
+        return <DashboardPage onNavigate={setActiveScreen} />;
+      case "import":
+        return <ImportPage />;
+      case "ledger":
+        return <LedgerPage />;
+      case "balance":
+        return <BalancePage />;
+      case "closing":
+        return <ClosingPage />;
+      case "documents":
+        return <DocumentsPage />;
+      case "sync":
+        return <SyncPage />;
+      case "settings":
+        return <SettingsPage />;
+    }
+  };
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <Shell
+      activeScreen={activeScreen}
+      onSelectScreen={setActiveScreen}
+      fiscalYearLabel={`Exercice ${ledger.fiscalYear.startDate.slice(0, 4)}`}
+      fiscalYearStatus={ledger.fiscalYear.status}
+    >
+      {renderScreen()}
+    </Shell>
+  );
+}
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+export function App() {
+  return (
+    <AccountingProvider>
+      <AppContent />
+    </AccountingProvider>
   );
 }
 
