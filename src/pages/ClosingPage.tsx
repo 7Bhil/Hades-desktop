@@ -7,6 +7,7 @@ import { StatePanel } from "../ui/components/StatePanel";
 import { Badge } from "../ui/primitives/Badge";
 import { Button } from "../ui/primitives/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/primitives/Card";
+import { Dialog } from "../ui/primitives/Dialog";
 
 const SIG_ROWS: ReadonlyArray<{ code: SigCode; label: string }> = [
   { code: "XA", label: "Marge commerciale" },
@@ -38,10 +39,10 @@ export function ClosingPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Clôture de l'exercice
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            Clôture de l'exercice {ledger.fiscalYear.startDate.slice(0, 4)}
           </h2>
           <p className="text-sm text-muted-foreground">
             Cascade SYSCOHADA (XA..XI), solde vers le compte 131, à-nouveaux et verrouillage
@@ -68,8 +69,10 @@ export function ClosingPage() {
       >
         <div className="space-y-6">
           <Card>
-            <CardHeader>
-              <CardTitle>Cascade du compte de résultat (SYSCOHADA révisé)</CardTitle>
+            <CardHeader className="border-b border-border pb-3">
+              <CardTitle className="font-semibold text-foreground">
+                Cascade du compte de résultat (SYSCOHADA révisé)
+              </CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto p-0">
               <table className="w-full text-sm">
@@ -92,7 +95,9 @@ export function ClosingPage() {
                             : "border-b border-border/50"
                         }
                       >
-                        <td className="px-4 py-2 font-mono text-xs">{row.code}</td>
+                        <td className="px-4 py-2 font-mono text-xs font-semibold text-primary">
+                          {row.code}
+                        </td>
                         <td className="px-4 py-2">{row.label}</td>
                         <td className="px-4 py-2 text-right font-mono text-xs tabular-nums">
                           {formatXof(displayedCascade[row.code])}
@@ -119,31 +124,13 @@ export function ClosingPage() {
                   </p>
                 </div>
 
-                {!confirmOpen ? (
-                  <Button
-                    disabled={!trialBalance.isBalanced || !balanceSheet.isBalanced}
-                    onClick={() => setConfirmOpen(true)}
-                  >
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                    Clôturer l'exercice
-                  </Button>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setConfirmOpen(false)}>
-                      Annuler
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => {
-                        executeClosing();
-                        setConfirmOpen(false);
-                      }}
-                    >
-                      Confirmer la clôture irréversible
-                    </Button>
-                  </div>
-                )}
+                <Button
+                  disabled={!trialBalance.isBalanced || !balanceSheet.isBalanced}
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                  Clôturer l'exercice
+                </Button>
               </CardContent>
             </Card>
           ) : (
@@ -171,6 +158,29 @@ export function ClosingPage() {
           )}
         </div>
       </StatePanel>
+
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Confirmer la clôture définitive"
+        description={`Vous êtes sur le point de clôturer l'exercice ${ledger.fiscalYear.startDate.slice(0, 4)} avec un résultat net (XI) de ${formatXof(displayedCascade.XI)}. Cette action verrouille l'exercice et génère les à-nouveaux.`}
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" size="sm" onClick={() => setConfirmOpen(false)}>
+            Annuler
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => {
+              executeClosing();
+              setConfirmOpen(false);
+            }}
+          >
+            Confirmer la clôture
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

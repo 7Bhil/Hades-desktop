@@ -45,29 +45,32 @@ export const DEFAULT_ACCOUNT_LABELS: Readonly<Record<string, string>> = {
   "89": "Impôts sur le résultat",
 };
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 const INITIAL_FISCAL_YEAR: FiscalYear = {
-  id: "fy-2025",
-  startDate: "2025-01-01",
-  endDate: "2025-12-31",
+  id: `fy-${CURRENT_YEAR}`,
+  startDate: `${CURRENT_YEAR}-01-01`,
+  endDate: `${CURRENT_YEAR}-12-31`,
   status: "ouvert",
 };
 
 function buildSampleEntries(): JournalEntryInput[] {
+  const y = String(CURRENT_YEAR);
   const raw: Array<[string, string, string, string, Array<[string, number, number]>]> = [
-    ["2025-01-01", "OD", "OD-001", "Constitution du capital social", [["521", 10_000_000, 0], ["101", 0, 10_000_000]]],
-    ["2025-01-05", "BAN", "BAN-001", "Achat de matériel de bureau", [["244", 1_500_000, 0], ["521", 0, 1_500_000]]],
-    ["2025-01-10", "ACH", "ACH-001", "Achat de marchandises à crédit", [["601", 3_000_000, 0], ["401", 0, 3_000_000]]],
-    ["2025-01-15", "VTE", "VTE-001", "Vente de marchandises à crédit", [["411", 5_000_000, 0], ["701", 0, 5_000_000]]],
-    ["2025-01-20", "BAN", "BAN-002", "Encaissement client", [["521", 3_000_000, 0], ["411", 0, 3_000_000]]],
-    ["2025-01-25", "BAN", "BAN-003", "Règlement fournisseur", [["401", 2_000_000, 0], ["521", 0, 2_000_000]]],
-    ["2025-01-31", "BAN", "BAN-004", "Salaires de janvier", [["661", 800_000, 0], ["521", 0, 800_000]]],
-    ["2025-02-15", "BAN", "BAN-005", "Loyer du bureau", [["622", 300_000, 0], ["521", 0, 300_000]]],
-    ["2025-02-28", "BAN", "BAN-006", "Impôts et taxes", [["641", 150_000, 0], ["521", 0, 150_000]]],
-    ["2025-06-30", "VTE", "VTE-002", "Vente de marchandises au comptant", [["521", 4_000_000, 0], ["701", 0, 4_000_000]]],
-    ["2025-06-30", "ACH", "ACH-002", "Achat de marchandises au comptant", [["601", 2_500_000, 0], ["521", 0, 2_500_000]]],
-    ["2025-12-31", "OD", "OD-002", "Dotation aux amortissements du matériel", [["681", 300_000, 0], ["284", 0, 300_000]]],
-    ["2025-12-31", "OD", "OD-003", "Stock final de marchandises (inventaire)", [["31", 1_200_000, 0], ["6031", 0, 1_200_000]]],
-    ["2025-12-31", "OD", "OD-004", "Impôt sur le résultat (30%)", [["89", 945_000, 0], ["521", 0, 945_000]]],
+    [`${y}-01-01`, "OD", "OD-001", "Constitution du capital social", [["521", 10_000_000, 0], ["101", 0, 10_000_000]]],
+    [`${y}-01-05`, "BAN", "BAN-001", "Achat de matériel de bureau", [["244", 1_500_000, 0], ["521", 0, 1_500_000]]],
+    [`${y}-01-10`, "ACH", "ACH-001", "Achat de marchandises à crédit", [["601", 3_000_000, 0], ["401", 0, 3_000_000]]],
+    [`${y}-01-15`, "VTE", "VTE-001", "Vente de marchandises à crédit", [["411", 5_000_000, 0], ["701", 0, 5_000_000]]],
+    [`${y}-01-20`, "BAN", "BAN-002", "Encaissement client", [["521", 3_000_000, 0], ["411", 0, 3_000_000]]],
+    [`${y}-01-25`, "BAN", "BAN-003", "Règlement fournisseur", [["401", 2_000_000, 0], ["521", 0, 2_000_000]]],
+    [`${y}-01-31`, "BAN", "BAN-004", "Salaires de janvier", [["661", 800_000, 0], ["521", 0, 800_000]]],
+    [`${y}-02-15`, "BAN", "BAN-005", "Loyer du bureau", [["622", 300_000, 0], ["521", 0, 300_000]]],
+    [`${y}-02-28`, "BAN", "BAN-006", "Impôts et taxes", [["641", 150_000, 0], ["521", 0, 150_000]]],
+    [`${y}-06-30`, "VTE", "VTE-002", "Vente de marchandises au comptant", [["521", 4_000_000, 0], ["701", 0, 4_000_000]]],
+    [`${y}-06-30`, "ACH", "ACH-002", "Achat de marchandises au comptant", [["601", 2_500_000, 0], ["521", 0, 2_500_000]]],
+    [`${y}-12-31`, "OD", "OD-002", "Dotation aux amortissements du matériel", [["681", 300_000, 0], ["284", 0, 300_000]]],
+    [`${y}-12-31`, "OD", "OD-003", "Stock final de marchandises (inventaire)", [["31", 1_200_000, 0], ["6031", 0, 1_200_000]]],
+    [`${y}-12-31`, "OD", "OD-004", "Impôt sur le résultat (30%)", [["89", 945_000, 0], ["521", 0, 945_000]]],
   ];
 
   return raw.map(([date, journalCode, reference, label, lines], index) => ({
@@ -221,7 +224,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       try {
         const result = closeFiscalYear(ledger, {
           closingDate: ledger.fiscalYear.endDate,
-          nextYearOpeningDate: "2026-01-01",
+          nextYearOpeningDate: `${CURRENT_YEAR + 1}-01-01`,
           idempotencyPrefix: ledger.fiscalYear.id,
         });
         for (const entry of result.closingEntries) {
