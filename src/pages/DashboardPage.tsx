@@ -122,12 +122,21 @@ export function DashboardPage({ onNavigate }: { onNavigate: (screen: ScreenId) =
   ];
 
   const ca = activeCascade.XB;
-  const cascadeBars: ReadonlyArray<{ code: string; label: string; value: Xof }> = [
-    { code: "XB", label: "Chiffre d'affaires", value: activeCascade.XB },
-    { code: "XA", label: "Marge commerciale", value: activeCascade.XA },
-    { code: "XC", label: "Valeur ajoutée", value: activeCascade.XC },
-    { code: "XD", label: "EBE", value: activeCascade.XD },
-    { code: "XI", label: "Résultat net", value: activeCascade.XI },
+  const cascadeBars: ReadonlyArray<{
+    code: string;
+    label: string;
+    formula: string;
+    value: Xof;
+  }> = [
+    { code: "XA", label: "Marge commerciale", formula: "TA − (RA + RB)", value: activeCascade.XA },
+    { code: "XB", label: "Chiffre d'affaires", formula: "TA + TB + TC + TD", value: activeCascade.XB },
+    { code: "XC", label: "Valeur ajoutée", formula: "XA + prod. − conso. − RI", value: activeCascade.XC },
+    { code: "XD", label: "Excédent brut d'exploitation", formula: "XC − RK", value: activeCascade.XD },
+    { code: "XE", label: "Résultat d'exploitation", formula: "XD + TJ − RL", value: activeCascade.XE },
+    { code: "XF", label: "Résultat financier", formula: "Produits fin. − Charges fin.", value: activeCascade.XF },
+    { code: "XG", label: "Résultat activités ordinaires", formula: "XE + XF", value: activeCascade.XG },
+    { code: "XH", label: "Résultat HAO", formula: "Produits HAO − Charges HAO", value: activeCascade.XH },
+    { code: "XI", label: "Résultat net de l'exercice", formula: "XG + XH − RQ − RS", value: activeCascade.XI },
   ];
 
   const recentEntries = [...ledger.entries].slice(-5).reverse();
@@ -204,11 +213,11 @@ export function DashboardPage({ onNavigate }: { onNavigate: (screen: ScreenId) =
             <Card className="lg:col-span-3">
               <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-3">
                 <CardTitle className="text-foreground font-semibold">
-                  Formation du résultat (SYSCOHADA)
+                  Soldes significatifs de gestion (XA à XI)
                 </CardTitle>
-                <span className="font-mono text-xs text-muted-foreground">Base CA (XB)</span>
+                <span className="font-mono text-xs text-muted-foreground">% du CA (XB)</span>
               </CardHeader>
-              <CardContent className="space-y-3 pt-4">
+              <CardContent className="space-y-2.5 pt-4">
                 {cascadeBars.map((item) => {
                   const ratio = ca > 0 ? Math.max(0, Math.min(100, (item.value / ca) * 100)) : 0;
                   const pctText = ca > 0 ? `${((item.value / ca) * 100).toFixed(1)} %` : "—";
@@ -216,18 +225,33 @@ export function DashboardPage({ onNavigate }: { onNavigate: (screen: ScreenId) =
 
                   return (
                     <div key={item.code} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 font-mono font-semibold text-primary">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-6 shrink-0 font-mono font-semibold text-primary">
                             {item.code}
                           </span>
-                          <span className={isFinal ? "font-semibold text-foreground" : "text-foreground"}>
+                          <span
+                            className={
+                              isFinal
+                                ? "truncate font-semibold text-foreground"
+                                : "truncate text-foreground"
+                            }
+                          >
                             {item.label}
                           </span>
+                          <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
+                            ({item.formula})
+                          </span>
                         </div>
-                        <div className="flex items-center gap-3 font-mono tabular-nums">
-                          <span className="text-muted-foreground">{pctText}</span>
-                          <span className={isFinal ? "font-bold text-foreground" : "font-medium"}>
+                        <div className="flex shrink-0 items-center gap-3 font-mono tabular-nums">
+                          <span className="w-12 text-right text-muted-foreground">{pctText}</span>
+                          <span
+                            className={
+                              isFinal
+                                ? "w-28 text-right font-bold text-foreground"
+                                : "w-28 text-right font-medium"
+                            }
+                          >
                             {formatXof(item.value)}
                           </span>
                         </div>
